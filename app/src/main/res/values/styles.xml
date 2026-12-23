@@ -1,0 +1,18 @@
+<resources>
+
+    <style name="AppTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:statusBarColor">#10152D</item>
+        <item name="android:navigationBarColor">#10152D</item>
+        <item name="android:windowBackground">#10152D</item>
+        <item name="android:colorAccent">#246BFD</item>
+    </style>
+
+    <style name="Theme.StudyTracker.Splash" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">#10152D</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_study_tracker</item>
+        <item name="postSplashScreenTheme">@style/AppTheme</item>
+    </style>
+
+</resources>

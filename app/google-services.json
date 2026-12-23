@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "108045934567",
+    "project_id": "study-tracker-e2be3",
+    "storage_bucket": "study-tracker-e2be3.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:108045934567:android:17f655c100d93a4a886742",
+        "android_client_info": {
+          "package_name": "com.studytracker.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCweU-1NHK-cIpdEr0Bs-P5_kmqMauQzZs"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

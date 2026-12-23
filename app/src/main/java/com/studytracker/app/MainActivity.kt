@@ -1,3 +1,4 @@
+
 package com.studytracker.app
 
 import android.os.Bundle
@@ -5,318 +6,269 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FirebaseFirestore
 
-private val Navy = Color(0xFF080D20)
-private val CardBlue = Color(0xFF151F3D)
-private val ElectricBlue = Color(0xFF3987FF)
-private val Purple = Color(0xFF8957FF)
-private val White = Color(0xFFF4F6FF)
-private val Muted = Color(0xFF9AA8C7)
+private val Navy = Color(0xFF10152D)
+private val Blue = Color(0xFF246BFD)
+private val Purple = Color(0xFF7B61FF)
+private val CardColor = Color(0xFF191F3D)
+private val White = Color.White
+private val Muted = Color(0xFFB8C5E8)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            StudyTrackerApp()
+            MaterialTheme(
+                colorScheme = darkColorScheme(
+                    primary = Blue,
+                    secondary = Purple,
+                    background = Navy,
+                    surface = CardColor
+                )
+            ) {
+                StudyTrackerApp()
+            }
         }
     }
 }
 
 @Composable
 fun StudyTrackerApp() {
-    var selectedTab by remember { mutableStateOf("Beranda") }
+    val auth = remember { FirebaseAuth.getInstance() }
+    var user by remember { mutableStateOf(auth.currentUser) }
 
-    MaterialTheme {
-        Scaffold(
-            containerColor = Navy,
-            bottomBar = {
-                NavigationBar(
-                    containerColor = CardBlue,
-                    contentColor = White
-                ) {
-                    val menus = listOf(
-                        "Beranda", "Belajar", "Nilai", "Prestasi", "Profil"
+    if (user == null) {
+        AuthScreen(
+            onLoginSuccess = { user = auth.currentUser }
+        )
+    } else {
+        HomeScreen(
+            email = user?.email ?: "",
+            onLogout = {
+                auth.signOut()
+                user = null
+            }
+        )
+    }
+}
+
+@Composable
+fun AuthScreen(onLoginSuccess: () -> Unit) {
+    val auth = remember { FirebaseAuth.getInstance() }
+    val db = remember { FirebaseFirestore.getInstance() }
+
+    var isRegister by remember { mutableStateOf(false) }
+    var name by remember { mutableStateOf("") }
+    var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var showPassword by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf("") }
+    var loading by remember { mutableStateOf(false) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Navy)
+            .verticalScroll(rememberScrollState())
+            .padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text("STUDY TRACKER", color = Blue, fontSize = 27.sp,
+            fontWeight = FontWeight.ExtraBold)
+        Spacer(Modifier.height(8.dp))
+        Text("Belajar Lebih Mudah, Raih Masa Depan Lebih Baik.",
+            color = Muted, fontSize = 13.sp)
+        Spacer(Modifier.height(30.dp))
+
+        Card(
+            colors = CardDefaults.cardColors(containerColor = CardColor),
+            shape = RoundedCornerShape(24.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(Modifier.padding(22.dp)) {
+                Text(
+                    if (isRegister) "Buat Akun Baru" else "Selamat Datang",
+                    color = White, fontSize = 24.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(Modifier.height(20.dp))
+
+                if (isRegister) {
+                    OutlinedTextField(
+                        value = name,
+                        onValueChange = { name = it },
+                        label = { Text("Nama lengkap") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true
                     )
+                    Spacer(Modifier.height(12.dp))
+                }
 
-                    menus.forEach { menu ->
-                        NavigationBarItem(
-                            selected = selectedTab == menu,
-                            onClick = { selectedTab = menu },
-                            icon = {
-                                Text(
-                                    when (menu) {
-                                        "Beranda" -> "⌂"
-                                        "Belajar" -> "▣"
-                                        "Nilai" -> "▤"
-                                        "Prestasi" -> "★"
-                                        else -> "●"
-                                    },
-                                    fontSize = 20.sp
-                                )
-                            },
-                            label = {
-                                Text(menu, fontSize = 10.sp)
-                            },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = ElectricBlue,
-                                selectedTextColor = ElectricBlue,
-                                indicatorColor = Color(0xFF263B70),
-                                unselectedIconColor = Muted,
-                                unselectedTextColor = Muted
-                            )
+                OutlinedTextField(
+                    value = email,
+                    onValueChange = { email = it },
+                    label = { Text("Email") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
+                Spacer(Modifier.height(12.dp))
+
+                OutlinedTextField(
+                    value = password,
+                    onValueChange = { password = it },
+                    label = { Text("Kata sandi (minimal 6 karakter)") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    visualTransformation = if (showPassword)
+                        VisualTransformation.None
+                    else PasswordVisualTransformation(),
+                    trailingIcon = {
+                        TextButton(onClick = { showPassword = !showPassword }) {
+                            Text(if (showPassword) "Sembunyikan" else "Lihat")
+                        }
+                    }
+                )
+
+                Spacer(Modifier.height(16.dp))
+
+                if (message.isNotBlank()) {
+                    Text(message, color = Color(0xFFFFA6A6),
+                        fontSize = 13.sp)
+                    Spacer(Modifier.height(10.dp))
+                }
+
+                Button(
+                    onClick = {
+                        if (email.isBlank() || password.length < 6 ||
+                            (isRegister && name.isBlank())) {
+                            message = "Lengkapi data. Kata sandi minimal 6 karakter."
+                            return@Button
+                        }
+
+                        loading = true
+                        message = ""
+
+                        if (isRegister) {
+                            auth.createUserWithEmailAndPassword(
+                                email.trim(), password
+                            ).addOnCompleteListener { task ->
+                                if (task.isSuccessful) {
+                                    val uid = auth.currentUser?.uid
+                                    if (uid == null) {
+                                        loading = false
+                                        message = "Akun dibuat, tetapi UID tidak ditemukan."
+                                    } else {
+                                        val profile = hashMapOf(
+                                            "name" to name.trim(),
+                                            "email" to email.trim(),
+                                            "createdAt" to System.currentTimeMillis()
+                                        )
+                                        db.collection("users").document(uid)
+                                            .set(profile)
+                                            .addOnSuccessListener {
+                                                loading = false
+                                                onLoginSuccess()
+                                            }
+                                            .addOnFailureListener { error ->
+                                                loading = false
+                                                message = "Profil gagal disimpan: ${error.localizedMessage}"
+                                            }
+                                    }
+                                } else {
+                                    loading = false
+                                    message = task.exception?.localizedMessage
+                                        ?: "Registrasi gagal."
+                                }
+                            }
+                        } else {
+                            auth.signInWithEmailAndPassword(
+                                email.trim(), password
+                            ).addOnCompleteListener { task ->
+                                loading = false
+                                if (task.isSuccessful) {
+                                    onLoginSuccess()
+                                } else {
+                                    message = task.exception?.localizedMessage
+                                        ?: "Login gagal."
+                                }
+                            }
+                        }
+                    },
+                    enabled = !loading,
+                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    if (loading) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(22.dp),
+                            color = White,
+                            strokeWidth = 2.dp
+                        )
+                    } else {
+                        Text(
+                            if (isRegister) "DAFTAR SEKARANG" else "MASUK",
+                            fontWeight = FontWeight.Bold
                         )
                     }
                 }
-            }
-        ) { padding ->
-            when (selectedTab) {
-                "Beranda" -> HomeScreen(Modifier.padding(padding))
-                else -> OtherScreen(
-                    selectedTab,
-                    Modifier.padding(padding)
-                )
+
+                Spacer(Modifier.height(12.dp))
+                TextButton(
+                    onClick = {
+                        isRegister = !isRegister
+                        message = ""
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        if (isRegister) "Sudah punya akun? Masuk"
+                        else "Belum punya akun? Daftar"
+                    )
+                }
             }
         }
     }
 }
 
 @Composable
-fun HomeScreen(modifier: Modifier = Modifier) {
+fun HomeScreen(email: String, onLogout: () -> Unit) {
     Column(
-        modifier = modifier
-            .fillMaxSize()
-            .background(Navy)
-            .padding(20.dp)
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .background(
-                        Brush.linearGradient(
-                            listOf(ElectricBlue, Purple)
-                        ),
-                        RoundedCornerShape(15.dp)
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    "ST",
-                    color = White,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.ExtraBold
-                )
-            }
-
-            Spacer(Modifier.width(12.dp))
-
-            Column {
-                Text(
-                    "STUDY TRACKER",
-                    color = White,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    "Belajar Lebih Mudah, Raih Masa Depan Lebih Baik.",
-                    color = Muted,
-                    fontSize = 9.sp
-                )
-            }
-        }
-
-        Spacer(Modifier.height(30.dp))
-
-        Text(
-            "Selamat datang! 👋",
-            color = White,
-            fontSize = 23.sp,
-            fontWeight = FontWeight.Bold
-        )
-
-        Text(
-            "Siap meningkatkan kemampuan belajarmu hari ini?",
-            color = Muted,
-            fontSize = 13.sp
-        )
-
-        Spacer(Modifier.height(22.dp))
-
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(
-                    Brush.linearGradient(
-                        listOf(
-                            Color(0xFF174C9A),
-                            Color(0xFF5935A8)
-                        )
-                    ),
-                    RoundedCornerShape(22.dp)
-                )
-                .padding(20.dp)
-        ) {
-            Column {
-                Text(
-                    "PERJALANAN BELAJARMU",
-                    color = White.copy(alpha = 0.8f),
-                    fontSize = 11.sp
-                )
-
-                Spacer(Modifier.height(8.dp))
-
-                Text(
-                    "Level 1",
-                    color = White,
-                    fontSize = 27.sp,
-                    fontWeight = FontWeight.Bold
-                )
-
-                Text(
-                    "0 Poin Pengalaman (XP)",
-                    color = White,
-                    fontSize = 13.sp
-                )
-
-                Spacer(Modifier.height(15.dp))
-
-                LinearProgressIndicator(
-                    progress = { 0f },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(8.dp),
-                    color = White,
-                    trackColor = White.copy(alpha = 0.25f)
-                )
-
-                Spacer(Modifier.height(7.dp))
-
-                Text(
-                    "Mulai belajar untuk mendapatkan XP!",
-                    color = White,
-                    fontSize = 11.sp
-                )
-            }
-        }
-
-        Spacer(Modifier.height(18.dp))
-
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            InfoCard(
-                title = "STREAK",
-                value = "0 Hari",
-                modifier = Modifier.weight(1f)
-            )
-            InfoCard(
-                title = "TOTAL SOAL",
-                value = "0",
-                modifier = Modifier.weight(1f)
-            )
-        }
-
-        Spacer(Modifier.height(25.dp))
-
-        Text(
-            "Target Hari Ini",
-            color = White,
-            fontSize = 19.sp,
-            fontWeight = FontWeight.Bold
-        )
-
-        Spacer(Modifier.height(12.dp))
-
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(CardBlue, RoundedCornerShape(18.dp))
-                .padding(18.dp)
-        ) {
-            Column {
-                Text(
-                    "📚 Selesaikan soal harian",
-                    color = White,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Spacer(Modifier.height(5.dp))
-                Text(
-                    "Kerjakan latihan untuk meningkatkan kemampuanmu.",
-                    color = Muted,
-                    fontSize = 12.sp
-                )
-            }
-        }
-
-        Spacer(Modifier.height(18.dp))
-
-        Text(
-            "Konsistensi adalah kunci keberhasilan.",
-            color = Muted,
-            fontSize = 12.sp
-        )
-    }
-}
-
-@Composable
-fun InfoCard(
-    title: String,
-    value: String,
-    modifier: Modifier = Modifier
-) {
-    Column(
-        modifier = modifier
-            .background(CardBlue, RoundedCornerShape(17.dp))
-            .padding(16.dp)
-    ) {
-        Text(title, color = Muted, fontSize = 10.sp)
-        Spacer(Modifier.height(7.dp))
-        Text(
-            value,
-            color = White,
-            fontSize = 20.sp,
-            fontWeight = FontWeight.Bold
-        )
-    }
-}
-
-@Composable
-fun OtherScreen(
-    title: String,
-    modifier: Modifier = Modifier
-) {
-    Column(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxSize()
             .background(Navy)
             .padding(24.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
     ) {
-        Text(
-            title,
-            color = White,
-            fontSize = 27.sp,
-            fontWeight = FontWeight.Bold
-        )
-        Spacer(Modifier.height(10.dp))
-        Text(
-            "Fitur sedang dalam tahap pengembangan.",
-            color = Muted,
-            fontSize = 14.sp
-        )
+        Text("STUDY TRACKER", color = Blue, fontSize = 27.sp,
+            fontWeight = FontWeight.ExtraBold)
+        Spacer(Modifier.height(20.dp))
+        Text("Login berhasil!", color = White, fontSize = 24.sp,
+            fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(8.dp))
+        Text(email, color = Muted)
+        Spacer(Modifier.height(28.dp))
+        Text("Akunmu sudah terhubung dengan Firebase Authentication.",
+            color = White)
+        Spacer(Modifier.height(28.dp))
+        Button(onClick = onLogout) {
+            Text("KELUAR")
+        }
     }
 }
